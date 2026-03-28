@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive map showing all colleges affiliated with Shivaji University">
+    <meta name="keywords" content="Shivaji University, colleges, map, Maharashtra, education">
+    <title>Shivaji University Colleges Map</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        #header-title {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        #university-logo {
+            height: 50px;
+            width: auto;
+            background: white;
+            padding: 5px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        #header h1 {
+            font-size: 28px;
+            flex: 1;
+        }
+        #stats {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            font-size: 13px;
+        }
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stat-box strong {
+            font-size: 16px;
+        }
+        #controls {
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            position: relative;
+        }
+        #controlsToggle {
+            display: none;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            text-align: center;
+        }
+        #controlsToggle:hover {
+            background: #764ba2;
+        }
+        #controlsToggle .arrow {
+            display: inline-block;
+            margin-left: 8px;
+            transition: transform 0.3s ease;
+        }
+        #controlsToggle.collapsed .arrow {
+            transform: rotate(180deg);
+        }
+        #filterControls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .filter-group label {
+            font-weight: 600;
+            color: #333;
+        }
+        .filter-group select, .filter-group input {
+            padding: 10px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            outline: none;
+        }
+        .filter-group select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23667eea' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 35px;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+        }
+        .filter-group select:hover, .filter-group input:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+        }
+        .filter-group select:focus, .filter-group input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .filter-group input {
+            min-width: 200px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: left 12px center;
+            padding-left: 40px;
+        }
+        #mapContainer {
+            flex: 1;
+            display: flex;
+            position: relative;
+        }
+        #map {
+            flex: 1;
+            width: 100%;
+        }
+        #legend {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-height: 80vh;
+            overflow-y: auto;
+            max-width: 250px;
+        }
+        #legend h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #333;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #toggleLegend {
+            background: #667eea;
+            color: white;
+            border: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            padding: 0;
+            line-height: 1;
+        }
+        #toggleLegend:hover {
+            background: #764ba2;
+            transform: scale(1.1);
+        }
+        #legend.collapsed {
+            max-height: 48px;
+            overflow: hidden;
+        }
+        #legend.collapsed #legendContent {
+            display: none;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .legend-item:hover {
+            background: #f0f0f0;
+        }
+        .legend-item.active {
+            background: #e8eaf6;
+            font-weight: 600;
+        }
+        .legend-icon {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .legend-label {
+            color: #333;
+            word-wrap: break-word;
+            flex: 1;
+        }
+        .leaflet-popup-content {
+            margin: 15px;
+            min-width: 280px;
+        }
+        .popup-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #667eea;
+        }
+        .popup-info {
+            display: grid;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .popup-row {
+            display: grid;
+            grid-template-columns: 110px 1fr;
+            gap: 8px;
+        }
+        .popup-label {
+            font-weight: 600;
+            color: #555;
+        }
+        .popup-value {
+            color: #333;
+            word-break: break-word;
+        }
+        .popup-value a {
+            color: #667eea;
+            text-decoration: none;
+        }
+        .popup-value a:hover {
+            text-decoration: underline;
+        }
+        .popup-section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #764ba2;
+            margin-top: 8px;
+            margin-bottom: 4px;
+            padding-top: 6px;
+            border-top: 1px dashed #ddd;
+            grid-column: 1 / -1;
+        }
+        .naac-badge {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 12px;
+            margin-right: 4px;
+            background: #667eea;
+            color: white;
+        }
+        .naac-valid {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 12px;
+            background: #2ecc71;
+            color: white;
+        }
+        .naac-expired {
+            background: #e74c3c;
+        }
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px 50px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            z-index: 10000;
+        }
+        #loading.hide {
+            display: none;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error-message {
+            text-align: center;
+            color: #e74c3c;
+            padding: 20px;
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            #header {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 12px 15px;
+            }
+            #header-title {
+                gap: 10px;
+            }
+            #university-logo {
+                height: 40px;
+            }
+            #header h1 {
+                font-size: 18px;
+            }
+            #stats {
+                gap: 12px;
+                font-size: 11px;
+                width: 100%;
+            }
+            .stat-box strong {
+                font-size: 14px;
+            }
+            #controls {
+                padding: 10px;
+                gap: 10px;
+            }
+            #controlsToggle {
+                display: block;
+            }
+            #filterControls {
+                display: none;
+            }
+            #filterControls.show {
+                display: flex;
+                margin-top: 10px;
+            }
+            .filter-group {
+                flex-direction: column;
+                align-items: flex-start;
+                width: 100%;
+            }
+            .filter-group select, .filter-group input {
+                width: 100%;
+            }
+            #legend {
+                position: fixed;
+                bottom: 10px;
+                top: auto;
+                right: 10px;
+                left: 10px;
+                max-width: none;
+                max-height: 40vh;
+                padding: 10px;
+            }
+            #legend h3 {
+                font-size: 14px;
+                margin-bottom: 8px;
+            }
+            .legend-item {
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div id="header-title">
+            <img src="https://www.unishivaji.ac.in/images/logo.png" alt="Shivaji University Logo" id="university-logo" onerror="this.style.display='none'">
+            <h1>📍 Shivaji University Colleges Map</h1>
+        </div>
+        <div id="stats">
+            <div class="stat-box">
+                <span>Total:</span>
+                <strong id="totalColleges">0</strong>
+            </div>
+            <div class="stat-box">
+                <span>Shown:</span>
+                <strong id="displayedColleges">0</strong>
+            </div>
+            <div class="stat-box">
+                <span>Districts:</span>
+                <strong id="totalDistricts">0</strong>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button id="controlsToggle" class="collapsed">
+            Show Filters
+            <span class="arrow">▼</span>
+        </button>
+        <div id="filterControls">
+            <div class="filter-group">
+                <label>Category:</label>
+                <select id="categoryFilter">
+                    <option value="">All Categories</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>District:</label>
+                <select id="districtFilter">
+                    <option value="">All Districts</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Search:</label>
+                <input type="text" id="searchInput" placeholder="Search colleges..." />
+            </div>
+        </div>
+    </div>
+
+    <div id="mapContainer">
+        <div id="map"></div>
+        <div id="legend">
+            <h3>
+                <span>Districts Legend</span>
+                <button id="toggleLegend" title="Toggle Legend" aria-label="Toggle Legend">−</button>
+            </h3>
+            <div id="legendContent">
+                <p style="color: #999; font-size: 12px;">Loading...</p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="loading">
+        <div class="spinner"></div>
+        <div style="text-align: center; color: #333;">Loading colleges data...</div>
+    </div>
+
+    <script>
+        let map;
+        let markers = [];
+        let allColleges = [];
+        let districtColors = {};
+        
+        // Color palette for districts
+        const colorPalette = [
+            '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6',
+            '#1abc9c', '#e67e22', '#34495e', '#16a085', '#27ae60',
+            '#2980b9', '#8e44ad', '#c0392b', '#d35400', '#7f8c8d',
+            '#ff6b6b', '#4ecdc4', '#45b7d1', '#f7b731', '#5f27cd',
+            '#00d2d3', '#ff9ff3', '#54a0ff', '#48dbfb', '#0abde3',
+            '#ee5a6f', '#c44569', '#f8b500', '#78e08f', '#38ada9'
+        ];
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([18.5, 75.5], 8);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        // Create custom icon for district
+        function createDistrictIcon(district) {
+            const color = districtColors[district] || '#999999';
+            
+            const svgIcon = `
+                <svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 0C9.4 0 4 5.4 4 12c0 8 12 28 12 28s12-20 12-28c0-6.6-5.4-12-12-12z" 
+                          fill="${color}" stroke="white" stroke-width="2"/>
+                    <circle cx="16" cy="12" r="5" fill="white"/>
+                </svg>
+            `;
+            
+            return L.divIcon({
+                html: svgIcon,
+                className: 'custom-marker',
+                iconSize: [32, 40],
+                iconAnchor: [16, 40],
+                popupAnchor: [0, -40]
+            });
+        }
+
+        // Assign colors to districts
+        function assignDistrictColors(colleges) {
+            const districts = [...new Set(colleges.map(c => c.District).filter(d => d && d.trim()))].sort();
+            districts.forEach((district, index) => {
+                districtColors[district] = colorPalette[index % colorPalette.length];
+            });
+            
+            updateLegend();
+            document.getElementById('totalDistricts').textContent = districts.length;
+        }
+
+        // Update legend
+        function updateLegend() {
+            const legendContent = document.getElementById('legendContent');
+            legendContent.innerHTML = '';
+            
+            const sortedDistricts = Object.keys(districtColors).sort();
+            const currentFilter = document.getElementById('districtFilter').value;
+            
+            sortedDistricts.forEach(district => {
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                if (currentFilter === district) {
+                    item.classList.add('active');
+                }
+                item.title = `Click to filter by ${district}`;
+                
+                const color = districtColors[district];
+                const svg = `
+                    <svg width="24" height="30" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M16 0C9.4 0 4 5.4 4 12c0 8 12 28 12 28s12-20 12-28c0-6.6-5.4-12-12-12z" 
+                              fill="${color}" stroke="white" stroke-width="2"/>
+                        <circle cx="16" cy="12" r="5" fill="white"/>
+                    </svg>
+                `;
+                
+                item.innerHTML = `
+                    <div class="legend-icon">${svg}</div>
+                    <div class="legend-label">${district}</div>
+                `;
+                
+                // Add click handler to filter by district
+                item.addEventListener('click', () => {
+                    const districtFilter = document.getElementById('districtFilter');
+                    if (districtFilter.value === district) {
+                        districtFilter.value = '';
+                    } else {
+                        districtFilter.value = district;
+                    }
+                    filterColleges();
+                });
+                
+                legendContent.appendChild(item);
+            });
+        }
+
+        // Helper: build a single NAAC cycle row block
+        function buildNaacCycle(label, date, grade, cgpa, validTill) {
+            if (!date && !grade && !cgpa) return '';
+            const parts = [];
+            if (date)      parts.push(`<span>${date}</span>`);
+            if (grade)     parts.push(`<span class="naac-badge">${grade}</span>`);
+            if (cgpa)      parts.push(`<span>${cgpa}</span>`);
+            if (validTill) parts.push(`<span style="color:#888;font-size:11px;">Valid till: ${validTill}</span>`);
+            return `
+                <div class="popup-row">
+                    <div class="popup-label">${label}:</div>
+                    <div class="popup-value">${parts.join(' ')}</div>
+                </div>`;
+        }
+
+        // Create popup content
+        function createPopupContent(college) {
+            // Basic info rows
+            const basicRows = [
+                { label: 'Sr No',        value: college['Sr No'] },
+                { label: 'Category',     value: college['Category'] },
+                { label: 'Location',     value: college['Location'] },
+                { label: 'District',     value: college['District'] },
+                { label: 'Address',      value: college['Address'] },
+                { label: 'Courses',      value: college['Courses'] },
+                { label: 'Year Est.',    value: college['Year Est.'] },
+                { label: 'Affiliation',  value: college['Affiliation Type'] },
+                { label: 'Phone',        value: college['Phone Number'] },
+            ].filter(r => r.value && r.value.trim());
+
+            const emailRow = college['Email Address'] && college['Email Address'].trim()
+                ? `<div class="popup-row">
+                       <div class="popup-label">Email:</div>
+                       <div class="popup-value"><a href="mailto:${college['Email Address']}">${college['Email Address']}</a></div>
+                   </div>` : '';
+
+            const websiteRow = college['Website'] && college['Website'].trim()
+                ? `<div class="popup-row">
+                       <div class="popup-label">Website:</div>
+                       <div class="popup-value"><a href="${college['Website']}" target="_blank" rel="noopener noreferrer">Visit Website</a></div>
+                   </div>` : '';
+
+            const googleMapRow = college['GoogleMap'] && college['GoogleMap'].trim()
+                ? `<div class="popup-row">
+                       <div class="popup-label">Google Map:</div>
+                       <div class="popup-value"><a href="${college['GoogleMap']}" target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
+                   </div>` : '';
+
+            // NAAC cycles
+            const naac1 = buildNaacCycle('NAAC 1st', college['1st NAAC Date'], college['1st NAAC Grade'], college['1st NAAC CGPA'], college['1st NAAC Valid Till']);
+            const naac2 = buildNaacCycle('NAAC 2nd', college['2nd NAAC Date'], college['2nd NAAC Grade'], college['2nd NAAC CGPA'], college['2nd NAAC Valid Till']);
+            const naac3 = buildNaacCycle('NAAC 3rd', college['3rd NAAC Date'], college['3rd NAAC Grade'], college['3rd NAAC CGPA'], college['3rd NAAC Valid Till']);
+            const naac4 = buildNaacCycle('NAAC 4th', college['4th NAAC Date'], college['4th NAAC Grade'], college['4th NAAC CGPA'], college['4th NAAC Valid Till']);
+
+            const hasNaac = naac1 || naac2 || naac3 || naac4;
+
+            // Current NAAC Valid status
+            const currentValid = college['Current NAAC Valid'] && college['Current NAAC Valid'].trim()
+                ? (() => {
+                    const val = college['Current NAAC Valid'].trim().toLowerCase();
+                    const isYes = val === 'yes' || val === 'true' || val === '1';
+                    const isNo  = val === 'no'  || val === 'false' || val === '0';
+                    if (isYes) return `<div class="popup-row"><div class="popup-label">NAAC Status:</div><div class="popup-value"><span class="naac-valid">✔ Currently Valid</span></div></div>`;
+                    if (isNo)  return `<div class="popup-row"><div class="popup-label">NAAC Status:</div><div class="popup-value"><span class="naac-valid naac-expired">✘ Expired</span></div></div>`;
+                    // If it's a date or other text, show as-is
+                    return `<div class="popup-row"><div class="popup-label">NAAC Status:</div><div class="popup-value">${college['Current NAAC Valid']}</div></div>`;
+                  })()
+                : '';
+
+            return `
+                <div class="popup-title">${college['College Name'] || 'N/A'}</div>
+                <div class="popup-info">
+                    ${basicRows.map(r => `
+                        <div class="popup-row">
+                            <div class="popup-label">${r.label}:</div>
+                            <div class="popup-value">${r.value}</div>
+                        </div>`).join('')}
+                    ${emailRow}
+                    ${websiteRow}
+                    ${googleMapRow}
+                    ${hasNaac ? `<div class="popup-section-title">🎓 NAAC Accreditation History</div>` : ''}
+                    ${naac1}${naac2}${naac3}${naac4}
+                    ${currentValid}
+                </div>
+            `;
+        }
+
+        // Add markers to map
+        function addMarkers(colleges) {
+            // Clear existing markers
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+
+            let validColleges = 0;
+
+            colleges.forEach((college, index) => {
+                const lat = parseFloat(college.Latitude);
+                const lng = parseFloat(college.Longitude);
+
+                if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+                    const district = college.District || 'Unknown';
+                    const icon = createDistrictIcon(district);
+                    
+                    const marker = L.marker([lat, lng], {
+                        icon: icon,
+                        title: college['College Name'] || `College ${index + 1}`
+                    }).addTo(map);
+
+                    marker.bindPopup(createPopupContent(college));
+                    markers.push(marker);
+                    validColleges++;
+                }
+            });
+
+            // Update stats
+            document.getElementById('displayedColleges').textContent = validColleges;
+
+            // Fit map to markers if there are any
+            if (markers.length > 0) {
+                const group = new L.featureGroup(markers);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        }
+
+        // Update filters
+        function updateFilters() {
+            const categories = new Set();
+            const districts = new Set();
+
+            allColleges.forEach(college => {
+                if (college.Category) categories.add(college.Category.trim());
+                if (college.District) districts.add(college.District.trim());
+            });
+
+            const categoryFilter = document.getElementById('categoryFilter');
+            categoryFilter.innerHTML = '<option value="">All Categories</option>';
+            [...categories].sort().forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat;
+                option.textContent = cat;
+                categoryFilter.appendChild(option);
+            });
+
+            const districtFilter = document.getElementById('districtFilter');
+            districtFilter.innerHTML = '<option value="">All Districts</option>';
+            [...districts].sort().forEach(dist => {
+                const option = document.createElement('option');
+                option.value = dist;
+                option.textContent = dist;
+                districtFilter.appendChild(option);
+            });
+        }
+
+        // Filter colleges
+        function filterColleges() {
+            const categoryFilter = document.getElementById('categoryFilter').value;
+            const districtFilter = document.getElementById('districtFilter').value;
+            const searchText = document.getElementById('searchInput').value.toLowerCase();
+
+            const filtered = allColleges.filter(college => {
+                const matchesCategory = !categoryFilter || college.Category === categoryFilter;
+                const matchesDistrict = !districtFilter || college.District === districtFilter;
+                const matchesSearch = !searchText || 
+                    (college['College Name'] && college['College Name'].toLowerCase().includes(searchText)) ||
+                    (college.Location && college.Location.toLowerCase().includes(searchText)) ||
+                    (college.District && college.District.toLowerCase().includes(searchText)) ||
+                    (college.Address && college.Address.toLowerCase().includes(searchText));
+
+                return matchesCategory && matchesDistrict && matchesSearch;
+            });
+
+            addMarkers(filtered);
+            updateLegend(); // Update legend to highlight active filter
+        }
+
+        // Parse CSV with proper handling for multi-line cells
+        function parseCSV(text) {
+            const rows = [];
+            let currentRow = [];
+            let currentCell = '';
+            let insideQuotes = false;
+            
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const nextChar = text[i + 1];
+                
+                if (char === '"') {
+                    if (insideQuotes && nextChar === '"') {
+                        currentCell += '"';
+                        i++; // Skip next quote
+                    } else {
+                        insideQuotes = !insideQuotes;
+                    }
+                } else if (char === ',' && !insideQuotes) {
+                    currentRow.push(currentCell.trim());
+                    currentCell = '';
+                } else if (char === '\n' && !insideQuotes) {
+                    currentRow.push(currentCell.trim());
+                    if (currentRow.some(cell => cell.length > 0)) {
+                        rows.push(currentRow);
+                    }
+                    currentRow = [];
+                    currentCell = '';
+                } else if (char === '\r') {
+                    // Skip carriage returns
+                    continue;
+                } else {
+                    currentCell += char;
+                }
+            }
+            
+            // Push last cell and row
+            if (currentCell || currentRow.length > 0) {
+                currentRow.push(currentCell.trim());
+                if (currentRow.some(cell => cell.length > 0)) {
+                    rows.push(currentRow);
+                }
+            }
+            
+            if (rows.length === 0) return [];
+            
+            // Extract headers
+            const headers = rows[0];
+            const data = [];
+            
+            // Parse data rows
+            for (let i = 1; i < rows.length; i++) {
+                const row = {};
+                headers.forEach((header, index) => {
+                    row[header] = rows[i][index] || '';
+                });
+                
+                // Only add rows that have essential data (at least latitude and longitude)
+                if (row.Latitude && row.Longitude && 
+                    parseFloat(row.Latitude) !== 0 && parseFloat(row.Longitude) !== 0) {
+                    data.push(row);
+                }
+            }
+            
+            return data;
+        }
+
+        // Load data from CSV file
+        async function loadData() {
+            try {
+                // Fetch the CSV file from the same directory
+                const response = await fetch('finalcsv.csv');
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load CSV file: ${response.statusText}`);
+                }
+                
+                const csvText = await response.text();
+                allColleges = parseCSV(csvText);
+                
+                console.log(`Successfully loaded ${allColleges.length} colleges`);
+                
+                document.getElementById('totalColleges').textContent = allColleges.length;
+                
+                assignDistrictColors(allColleges);
+                updateFilters();
+                addMarkers(allColleges);
+                
+                document.getElementById('loading').classList.add('hide');
+            } catch (error) {
+                console.error('Error loading CSV:', error);
+                document.getElementById('loading').innerHTML = `
+                    <div class="error-message">
+                        <p style="font-weight: bold; margin-bottom: 10px; font-size: 18px;">⚠️ Error Loading Data</p>
+                        <p style="font-size: 14px; margin-bottom: 10px;">${error.message}</p>
+                        <p style="font-size: 12px; color: #666;">Please ensure shivaji_colleges.csv is in the same directory.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Initialize map
+        initMap();
+        
+        // Load data when page loads
+        loadData();
+
+        // Filter handlers
+        document.getElementById('categoryFilter').addEventListener('change', filterColleges);
+        document.getElementById('districtFilter').addEventListener('change', filterColleges);
+        document.getElementById('searchInput').addEventListener('input', filterColleges);
+        
+        // Toggle legend
+        document.getElementById('toggleLegend').addEventListener('click', function() {
+            const legend = document.getElementById('legend');
+            const isCollapsed = legend.classList.toggle('collapsed');
+            this.textContent = isCollapsed ? '+' : '−';
+            this.title = isCollapsed ? 'Show Legend' : 'Hide Legend';
+        });
+        
+        // Toggle controls on mobile
+        document.getElementById('controlsToggle').addEventListener('click', function() {
+            const filterControls = document.getElementById('filterControls');
+            const isCollapsed = this.classList.toggle('collapsed');
+            filterControls.classList.toggle('show');
+            this.innerHTML = isCollapsed ? 
+                'Show Filters <span class="arrow">▼</span>' : 
+                'Hide Filters <span class="arrow">▼</span>';
+        });
+    </script>
+</body>
+</html>
